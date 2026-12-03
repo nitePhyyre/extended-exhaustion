@@ -33,9 +33,13 @@ function onUpdateActor(actor, changed, options, userId) {
     if ( levelChanged || marksChanged ) {
       // An external change to the system's level needs the marks brought back in line first. The
       // level is read from the update delta because dnd5e re-derives `attributes.exhaustion` from
-      // its own condition effect, which it has not finished updating yet at this point.
+      // its own condition effect, which it has not finished updating yet at this point. dnd5e also
+      // records the level from before the update, which stands in for the marks on an actor this
+      // module has not touched yet.
       const promise = (levelChanged && !marksChanged)
-        ? reconcile(actor, foundry.utils.getProperty(changed, "system.attributes.exhaustion"))
+        ? reconcile(actor, foundry.utils.getProperty(changed, "system.attributes.exhaustion"), {
+          previous: foundry.utils.getProperty(options, "dnd5e.originalExhaustion")
+        })
         : Promise.resolve();
       promise.then(() => syncEffect(actor)).then(() => refreshTokenHUD(actor)).catch(err => {
         console.error(`${MODULE_ID} | Failed to synchronize exhaustion`, err);

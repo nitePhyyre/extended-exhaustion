@@ -120,7 +120,8 @@ export const GAIN_REASONS = {
   effect: "EXTENDED_EXHAUSTION.Reason.Effect",
   harsh: "EXTENDED_EXHAUSTION.Reason.Harsh",
   spent: "EXTENDED_EXHAUSTION.Reason.Spent",
-  manual: "EXTENDED_EXHAUSTION.Reason.Manual"
+  manual: "EXTENDED_EXHAUSTION.Reason.Manual",
+  external: "EXTENDED_EXHAUSTION.Reason.External"
 };
 
 /**

@@ -380,20 +380,82 @@ export function clampMarks(marks) {
  * other than this module changes `system.attributes.exhaustion` &mdash; the token HUD, a macro, or
  * another module.
  * @param {Actor} actor
- * @param {number} [target]  The level to reconcile to. Defaults to the actor's current level, but
- *                           callers reacting to an update should pass the value from the delta.
+ * A gain made this way posts a chat card naming any effects that apply the Exhaustion condition,
+ * since those can re-add the condition behind the module's back (DAE's dependent conditions, for
+ * one, recreates it for as long as such an effect remains on the actor).
+ * @param {number} [target]              The level to reconcile to. Defaults to the actor's current
+ *                                       level, but callers reacting to an update should pass the
+ *                                       value from the delta.
+ * @param {object} [options]
+ * @param {number} [options.previous]    The level before the change, used when the actor has no
+ *                                       marks flag yet to read it from.
+ * @param {boolean} [options.chat=true]  Post a chat card when the level went up.
  * @returns {Promise<Actor|null>}
  */
-export async function reconcile(actor, target) {
+export async function reconcile(actor, target, { previous, chat = true } = {}) {
   if ( !actor?.isOwner ) return null;
-  const marks = normalizeMarks(actor.getFlag(MODULE_ID, "marks"));
+  const flag = actor.getFlag(MODULE_ID, "marks");
+  const marks = normalizeMarks(flag);
   const raw = Number.isFinite(target) ? target : systemLevel(actor);
   const level = Math.clamp(raw, 0, maxLevel() + 1);
   if ( total(marks) === level ) return null;
+  const from = flag ? total(marks) : (Number.isFinite(previous) ? previous : 0);
   const next = redistribute(marks, level);
   const update = { [`flags.${MODULE_ID}.marks`]: next };
   if ( systemLevel(actor) !== level ) update["system.attributes.exhaustion"] = level;
-  return actor.update(update);
+  const result = await actor.update(update);
+  if ( chat && (level > from) ) {
+    await postChangeCard(actor, { from, to: level, reason: "external", sources: exhaustionSources(actor) });
+  }
+  return result;
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Describe the active effects that apply the Exhaustion condition to an actor, other than the
+ * system's own condition effect and this module's penalty effect.
+ * @param {Actor} actor
+ * @returns {string[]}  One human-readable line per distinct source, e.g.
+ *                      "Bite (from Giant Shark: Bite) ×2".
+ */
+export function exhaustionSources(actor) {
+  const conditionId = CONFIG.statusEffects?.exhaustion?._id;
+  const counts = new Map();
+  for ( const effect of actor?.allApplicableEffects?.() ?? [] ) {
+    if ( !effect.active || !effect.statuses?.has("exhaustion") ) continue;
+    if ( (effect.id === conditionId) || (effect.id === EFFECT_ID) ) continue;
+    const origin = describeOrigin(effect);
+    const line = origin
+      ? game.i18n.format("EXTENDED_EXHAUSTION.Card.SourceFrom", { effect: effect.name, origin })
+      : effect.name;
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  }
+  return Array.from(counts, ([line, n]) => (n > 1 ? `${line} ×${n}` : line));
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Name whatever an effect came from: the item carrying it, or the creature and item recorded as
+ * its origin.
+ * @param {ActiveEffect} effect
+ * @returns {string|null}
+ */
+function describeOrigin(effect) {
+  if ( effect.parent instanceof Item ) return effect.parent.name;
+  if ( !effect.origin ) return null;
+  let doc = null;
+  try {
+    doc = fromUuidSync(effect.origin, { strict: false });
+  } catch {
+    return null;
+  }
+  const item = (doc instanceof Item) ? doc : (doc?.item ?? doc?.parent);
+  const owner = (item instanceof Item) ? item.actor : (doc instanceof Actor ? doc : null);
+  if ( owner && (item instanceof Item) && (owner !== effect.parent) ) return `${owner.name}: ${item.name}`;
+  if ( item instanceof Item ) return item.name;
+  return owner?.name ?? null;
 }
 
 /* -------------------------------------------- */
@@ -505,13 +567,13 @@ async function applyEffectSync(actor) {
   const changes = isImmune(actor) ? [] : buildChanges(penaltiesFromMarks(getMarks(actor)));
 
   if ( !level || !changes.length ) {
-    if ( existing ) await existing.delete();
+    if ( existing ) await ignoreRace(existing.delete());
     return;
   }
 
   const name = game.i18n.format("EXTENDED_EXHAUSTION.Effect.Name", { level });
   if ( !existing ) {
-    await actor.createEmbeddedDocuments("ActiveEffect", [{
+    await ignoreRace(actor.createEmbeddedDocuments("ActiveEffect", [{
       _id: EFFECT_ID,
       name,
       img: "icons/svg/unconscious.svg",
@@ -519,12 +581,33 @@ async function applyEffectSync(actor) {
       description: game.i18n.localize("EXTENDED_EXHAUSTION.Effect.Description"),
       system: { changes },
       flags: { [MODULE_ID]: { penalties: true } }
-    }], { keepId: true, render: false });
+    }], { keepId: true, render: false }));
     return;
   }
 
   if ( (existing.name === name) && sameChanges(existing.system?.changes ?? [], changes) ) return;
-  await existing.update({ name, "system.changes": changes }, { render: false });
+  await ignoreRace(existing.update({ name, "system.changes": changes }, { render: false }));
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Swallow the errors that only mean another client or module got to the penalty effect first:
+ * deleting or updating one that is already gone, or creating one that already exists. When
+ * another module re-adds or removes exhaustion in response to this module's own changes (DAE's
+ * dependent conditions, for example), the local copy of the actor can briefly be one step behind
+ * the server. The next synchronization starts from the settled state, so nothing is lost.
+ * @param {Promise} promise
+ * @returns {Promise<*>}
+ */
+async function ignoreRace(promise) {
+  try {
+    return await promise;
+  } catch(err) {
+    const message = String(err?.message ?? err);
+    if ( message.includes("does not exist") || message.includes("already exists") ) return null;
+    throw err;
+  }
 }
 
 /* -------------------------------------------- */
@@ -551,9 +634,10 @@ function sameChanges(a, b) {
  * @param {number} data.from
  * @param {number} data.to
  * @param {string} data.reason
+ * @param {string[]} [data.sources]  Effects responsible for the change, listed on the card.
  * @returns {Promise<ChatMessage|void>}
  */
-export async function postChangeCard(actor, { from, to, reason }) {
+export async function postChangeCard(actor, { from, to, reason, sources = [] }) {
   const delta = to - from;
   if ( !delta ) return;
   const marks = getMarks(actor);
@@ -567,6 +651,7 @@ export async function postChangeCard(actor, { from, to, reason }) {
       gained: delta > 0,
       dead: to > maxLevel(),
       reason: GAIN_REASONS[reason] ? game.i18n.localize(GAIN_REASONS[reason]) : null,
+      sources,
       tracks: TRACKS.map(track => ({
         ...track,
         marks: marks[track.id],
