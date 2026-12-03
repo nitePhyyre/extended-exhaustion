@@ -15,6 +15,15 @@
         {{ from }} <i class="fa-solid fa-arrow-right" inert></i> <strong>{{ to }}</strong>
     </p>
 
+    {{#if sources.length}}
+    <div class="ee-card-sources">
+        <p class="ee-card-detail">{{ localize "EXTENDED_EXHAUSTION.Card.Sources" }}</p>
+        <ul>
+            {{#each sources}}<li>{{ this }}</li>{{/each}}
+        </ul>
+    </div>
+    {{/if}}
+
     {{#if dead}}
     <p class="ee-note dead">{{ localize "EXTENDED_EXHAUSTION.Card.Dead" }}</p>
     {{/if}}

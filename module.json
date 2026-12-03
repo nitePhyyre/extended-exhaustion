@@ -2,7 +2,7 @@
   "id": "extended-exhaustion",
   "title": "Extended Exhaustion",
   "description": "Homebrew 0&ndash;30 exhaustion for dnd5e: six independent penalty tracks, escalating long-rest recovery saves, and voluntarily spending exhaustion to fuel desperate actions.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.369"
