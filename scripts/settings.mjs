@@ -1,4 +1,5 @@
 import { MODULE_ID, TRACKS } from "./constants.mjs";
+import { syncBar } from "./npc-preset.mjs";
 
 /**
  * Selectable maximum levels: every multiple of the six penalty columns up to ten full rows.
@@ -135,6 +136,15 @@ export function registerSettings() {
     type: Boolean,
     default: true,
     onChange: () => redrawAll()
+  });
+
+  game.settings.register(MODULE_ID, "npcPreset", {
+    scope: "world",
+    config: false,
+    type: String,
+    choices: { fine: "fine", tired: "tired", weary: "weary", desperate: "desperate" },
+    default: "fine",
+    onChange: () => syncBar()
   });
 }
 

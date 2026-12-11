@@ -147,5 +147,11 @@
   "EXTENDED_EXHAUSTION.Spend.perfectTiming.Label": "Perfect Timing",
   "EXTENDED_EXHAUSTION.Spend.perfectTiming.Description": "You can gain 1 level of exhaustion to act immediately, regardless of your position in the initiative order. This does not grant you an additional turn. Instead, you move to the top of the initiative order and act normally on this turn and all subsequent turns.",
   "EXTENDED_EXHAUSTION.Spend.rerollDeathSave.Label": "Reroll Death Save",
-  "EXTENDED_EXHAUSTION.Spend.rerollDeathSave.Description": "When you fail a death saving throw, you can use your reaction and gain 2 levels of exhaustion to reroll the saving throw. You must use the new result."
+  "EXTENDED_EXHAUSTION.Spend.rerollDeathSave.Description": "When you fail a death saving throw, you can use your reaction and gain 2 levels of exhaustion to reroll the saving throw. You must use the new result.",
+  "EXTENDED_EXHAUSTION.NpcPreset.Label": "Starting exhaustion for placed NPCs",
+  "EXTENDED_EXHAUSTION.NpcPreset.Hint": "Unlinked NPC tokens dropped onto the canvas start with {dice} exhaustion.",
+  "EXTENDED_EXHAUSTION.NpcPreset.fine": "Fine",
+  "EXTENDED_EXHAUSTION.NpcPreset.tired": "Tired",
+  "EXTENDED_EXHAUSTION.NpcPreset.weary": "Weary",
+  "EXTENDED_EXHAUSTION.NpcPreset.desperate": "Desperate"
 }
