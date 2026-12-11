@@ -8,6 +8,7 @@ import { registerSettings, setting } from "./settings.mjs";
 import { registerSheetIntegration } from "./sheet.mjs";
 import { registerTokenHUD } from "./token-hud.mjs";
 import { registerSpendCleanup } from "./spend-effects.mjs";
+import { registerNpcPresets } from "./npc-preset.mjs";
 import ExhaustionTracker from "./apps/tracker.mjs";
 
 /* -------------------------------------------- */
@@ -29,6 +30,7 @@ Hooks.once("init", () => {
   registerSheetIntegration();
   registerTokenHUD();
   registerSpendCleanup();
+  registerNpcPresets();
 
   foundry.applications.handlebars.loadTemplates([
     `modules/${MODULE_ID}/templates/tracker.hbs`,

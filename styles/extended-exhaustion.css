@@ -925,3 +925,26 @@ button.ee-place-option.full {
 .theme-dark .ee-note.success {
   color: #86d39a;
 }
+
+/* ------------------------------------------- */
+/*  NPC starting exhaustion preset bar (GM)    */
+/* ------------------------------------------- */
+
+#ee-npc-preset {
+  gap: 2px;
+}
+
+#ee-npc-preset button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ee-npc-preset button.active {
+  border-color: #a83a3a;
+  background: #7a1f1f;
+  color: #fff;
+}
